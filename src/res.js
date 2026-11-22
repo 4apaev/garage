@@ -76,12 +76,15 @@ export default class Res extends Http.ServerResponse {
         }
 
         if (Buffer.isBuffer(data)) {
-            this.size ||= Buffer.byteLength(data)
-            data = Readable.from(data)
+            this.type ||= Mim.MIME.bin
+            this.size ||= data.length
+            this.end(data)
+            return this
         }
         if (Is(Readable, data)) {
             this.type ||= Mim.MIME.bin
-            data.pipe(this)
+            // on error or client abort both sides get destroyed, no hang, no leak
+            pipeline(data, this).catch(e => this.error = Fail.from(e))
             return this
         }
 

@@ -4,6 +4,7 @@ import Os   from 'node:os'
 import Path from 'node:path'
 
 import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { Readable } from 'node:stream'
 
 import { describe, it } from 'node:test'
@@ -618,6 +619,54 @@ describe('req reader limit', () => {
         try {
             deepEqual(await post(url + '/x', 'abcd'), [ 200, 'ok' ])
             deepEqual(await post(url + '/x', 'abcde'), [ 413, 'payload too large' ])
+        }
+        finally {
+            await stop(app)
+        }
+    })
+})
+
+describe('res streams', () => {
+    it('destroys the response when the source stream fails', async () => {
+        const app = new Garage
+        let rsRef
+        app.get('/broken', (rq, rs) => {
+            rsRef = rs
+            const body = new Readable({ read() {} })
+            body.push('part')
+            setTimeout(() => body.destroy(new Error('disk gone')), 20)
+            return rs.send(200, body)
+        })
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/broken', { signal: AbortSignal.timeout(2000) })
+            await res.text().then(() => ok(false, 'body should not finish'), e => ok(e))
+            await sleep(10)                     // the server side catch runs a tick later
+            equal(rsRef.error.message, 'disk gone')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('destroys the source when the client goes away', async () => {
+        const app = new Garage
+        let src
+        app.get('/endless', (rq, rs) => {
+            src = new Readable({ read() { this.push('x'.repeat(1024)) } })
+            return rs.send(200, src)
+        })
+
+        const url = await start(app)
+        try {
+            const ac  = new AbortController
+            const res = await fetch(url + '/endless', { signal: ac.signal })
+            await res.body.getReader().read()
+            ac.abort()
+
+            await new Promise(ok => src.destroyed ? ok() : src.on('close', ok))
+            equal(src.destroyed, true)
         }
         finally {
             await stop(app)
