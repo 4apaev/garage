@@ -7,11 +7,12 @@ export default class Sync {
     static base = 'http://localhost'
     static head = new Headers
 
-    name    = 'Sync'
-    head    = new Headers(Sync.head)
+    ttl = 0
+    name = 'Sync'
     aborter = new AbortController
 
     constructor(method, url, data) {
+        this.head   = new Headers(new.target.head)
         this.url    = /^https?:/i.test(url ??= '/')
             ? new URL(url)
             : new URL(url, new.target.base)
@@ -53,30 +54,36 @@ export default class Sync {
 
     send(x) {
         if (x == null)                         return this
-        if (/^(GET|HEAD)$/i.test(this.method)) return this.query(x)
+        if (/^(GET|HEAD)$/i.test(this.method)) return this.query(Is.s(x) ? new URLSearchParams(x) : x)
+        if (isBody(x))                         return (this.body = x, this) // fetch knows these
         if (Is.x(x))                           return this.json(x)
-        if (x != null)                                this.body = String(x)
+        this.body = String(x)
         return this
     }
 
     abort(cause)   { return this.aborter.abort(cause), this }
-    then(ok, nope) { return this.end(ok, nope) }
+    timeout(ms)    { return this.ttl = ms, this }
+
+    // await reuses the last request, end() always sends a new one
+    then(ok, nope) { return (this.pending ?? this.end()).then(ok, nope) }
 
     end(ok, nope)  {
         if (this.signal.aborted)                // once aborted, сignal stays aborted forever
             this.aborter = new AbortController  // so create new aborter to reset
 
-        const pr = fetch(this.url, {
+        const signal = this.ttl
+            ? AbortSignal.any([ this.signal, AbortSignal.timeout(this.ttl) ])
+            : this.signal
+
+        this.pending = fetch(this.url, {
+            signal,
             body   : this.body,
             method : this.method,
             headers: this.head,
-            signal : this.signal,
-        }).then(
-            this.parse,
-            nope ??= e => Fail.deny(e?.status ?? e?.code, e.message, e, console.error(e)))
-        return ok
-            ? pr.then(ok, nope)
-            : pr
+            duplex : Is(ReadableStream, this.body) ? 'half' : void 0,
+        }).then(this.parse, e => Fail.deny(codeOf(e), e?.message, e))
+
+        return this.pending.then(ok, nope)
     }
 
     parse = async rs => {
@@ -88,12 +95,13 @@ export default class Sync {
             head  : new Headers(rs.headers),
         }
         try {
-            pay.body = Mim.is('json', pay.head)
-                ? await rs.json()
-                : await rs.text()
+            const txt = await rs.text()        // empty json body (204, head) is not an error
+            pay.body = txt && Mim.is('json', pay.head)
+                ? JSON.parse(txt)
+                : txt
         }
         catch (e) {
-            pay.error = new Fail(pay.code = 400, e.message, e)
+            pay.error = new Fail(pay.code = 502, e.message, e) // upstream sent bad data
         }
         this.payload = pay
         return pay.ok && !pay.error
@@ -101,8 +109,21 @@ export default class Sync {
             : Promise.reject(pay)
     }
 
-    static get(u, x)  { return new Sync('get', u, x) }
-    static put(u, x)  { return new Sync('put', u, x) }
-    static post(u, x) { return new Sync('post', u, x) }
-    static del(u, x)  { return new Sync('delete', u, x) }
+    static get(u, x)  { return new this('get', u, x) }
+    static put(u, x)  { return new this('put', u, x) }
+    static post(u, x) { return new this('post', u, x) }
+    static del(u, x)  { return new this('delete', u, x) }
+}
+
+const BODY = [ ArrayBuffer, Blob, FormData, URLSearchParams, ReadableStream ]
+
+function isBody(x) {
+    return ArrayBuffer.isView(x) || BODY.some(C => x instanceof C)
+}
+
+// abort and timeout have dom codes 20 and 23, not http ones
+function codeOf(e) {
+    if (e?.name === 'TimeoutError') return 504
+    if (e?.name === 'AbortError')   return 499
+    return [ e?.status, e?.code ].find(Is.N) ?? 502
 }

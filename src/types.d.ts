@@ -292,8 +292,10 @@ declare module 'garage/sync' {
         head    : Headers
         aborter : AbortController
         method  : string
-        body?   : string
+        ttl     : number // timeout in ms, 0 = none
+        body?   : BodyInit // fetch takes binary, form and stream bodies as is
         payload?: Payload<T>
+        pending?: Promise<Payload<T>> // the last end(), reused by await
 
         constructor(method?: string, url?: string | URL, data?: unknown)
 
@@ -320,6 +322,7 @@ declare module 'garage/sync' {
         json(x: unknown): this
         send(x?: unknown): this
         abort(cause?: unknown): this
+        timeout(ms: number): this // rejects with 504 when it runs out
 
         then<TRok = Payload<T>, TRno = never>(
             ok?:   ((x: Payload<T>) => TRok | PromiseLike<TRok>) | null,

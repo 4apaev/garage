@@ -100,8 +100,8 @@ describe('sync', () => {
             pay => {
                 assrt.equal(pay, bad.payload)
                 assrt.equal(pay.status, 200)
-                assrt.equal(pay.code, 400)
-                assrt.equal(pay.error.code, 400)
+                assrt.equal(pay.code, 502)
+                assrt.equal(pay.error.code, 502)
                 return true
             },
         )
@@ -135,7 +135,7 @@ describe('sync', () => {
     })
 
     it('uses callbacks, thenables, and default fetch rejection handling', async t => {
-        t.mock.method(console, 'error', () => {})
+        t.mock.method(console, 'error', () => {})   // must stay silent
         t.mock.method(globalThis, 'fetch', async url => {
             if (String(url).endsWith('/fail')) {
                 const e = new Error('fail')
@@ -155,12 +155,95 @@ describe('sync', () => {
             e => {
                 assrt.equal(e.code, 503)
                 assrt.equal(e.message, 'fail')
-                assrt.equal(console.error.mock.callCount(), 1)
+                assrt.equal(console.error.mock.callCount(), 0)
                 return true
             },
         )
 
         assrt.equal(ended, 'OK')
         assrt.equal(thened, 200)
+    })
+})
+
+describe('sync fixes', () => {
+    const ok = () => new Response('ok', { headers: { 'content-type': 'text/plain' }})
+
+    it('await reuses one request, end() sends a new one', async t => {
+        t.mock.method(globalThis, 'fetch', async () => ok())
+        const s = Sync.get('/once')
+
+        await s
+        await s
+        assrt.equal(fetch.mock.callCount(), 1)
+
+        await s.end()
+        assrt.equal(fetch.mock.callCount(), 2)
+    })
+
+    it('rejects the same way with and without callbacks', async t => {
+        t.mock.method(globalThis, 'fetch', async () => new Response('no', { status: 404 }))
+
+        const plain = await Sync.get('/x').end().catch(e => e)
+        const withOk = await Sync.get('/x').end(x => x).catch(e => e)
+
+        assrt.equal(plain.status, 404)
+        assrt.equal(withOk.status, 404)
+        assrt.equal(withOk.body, 'no')
+    })
+
+    it('passes binary, form and stream bodies to fetch as is', async t => {
+        const bodies = []
+        t.mock.method(globalThis, 'fetch', async (u, opt) => (bodies.push(opt), ok()))
+
+        const form = new FormData
+        const buf = Buffer.from('raw')
+        const blob = new Blob([ 'b' ])
+        const qs = new URLSearchParams('a=1')
+        const stream = new ReadableStream({ start(c) { c.close() } })
+
+        for (const x of [ form, buf, blob, qs, stream ])
+            await Sync.post('/up', x).end()
+
+        assrt.deepEqual(bodies.map(o => o.body), [ form, buf, blob, qs, stream ])
+        assrt.equal(bodies.at(-1).duplex, 'half')
+        assrt.equal(bodies[ 0 ].duplex, undefined)
+    })
+
+    it('reads a query string on GET', () => {
+        assrt.equal(Sync.get('/q', 'a=1&b=2').url.search, '?a=1&b=2')
+    })
+
+    it('maps timeout and abort to http codes', async t => {
+        t.mock.method(globalThis, 'fetch', (u, { signal }) => new Promise((_, no) =>
+            signal.addEventListener('abort', () => no(signal.reason))))
+
+        await assrt.rejects(Sync.get('/slow').timeout(10).end(), { code: 504 })
+
+        const s = Sync.get('/slow')
+        const pr = s.end()
+        s.abort()
+        await assrt.rejects(pr, { code: 499 })
+    })
+
+    it('maps a network failure to 502', async t => {
+        t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed') })
+        await assrt.rejects(Sync.get('/down').end(), { code: 502, message: 'fetch failed' })
+    })
+
+    it('treats an empty json body as no body', async t => {
+        t.mock.method(globalThis, 'fetch', async () =>
+            new Response(null, { status: 204, headers: { 'content-type': 'application/json' }}))
+
+        const pay = await Sync.del('/x').end()
+        assrt.equal(pay.status, 204)
+        assrt.equal(pay.body, '')
+    })
+
+    it('takes default headers from the subclass', () => {
+        class Api extends Sync {
+            static head = new Headers({ 'x-api': '1' })
+        }
+        assrt.equal(Api.get('/').get('x-api'), '1')
+        assrt.equal(Sync.get('/').get('x-api'), '')
     })
 })
