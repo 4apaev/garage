@@ -615,6 +615,38 @@ describe('error details', () => {
     })
 })
 
+describe('bad url', () => {
+    // fetch can not send a broken url, so use a raw request
+    const get = (url, path) => new Promise((ok, no) => {
+        const { port } = new URL(url)
+        Http.request({ port, path }, rs => {
+            let body = ''
+            rs.on('data', x => body += x)
+            rs.on('end', () => ok({ status: rs.statusCode, body }))
+        }).on('error', no).end()
+    })
+
+    it('answers 400 when the url can not be parsed', async () => {
+        const app = new Garage
+        let seen
+
+        app.on('error', e => { seen = e })
+        app.get('/x', (rq, rs) => rs.send(200, 'x'))
+
+        const url = await start(app)
+        try {
+            deepEqual(await get(url, 'http://[::1'), { status: 400, body: 'invalid url' })
+            equal(seen.code, 400)
+            equal(seen.cause.code, 'ERR_INVALID_URL')
+
+            deepEqual(await get(url, '/x'), { status: 200, body: 'x' })
+        }
+        finally {
+            await stop(app)
+        }
+    })
+})
+
 describe('garage 404', () => {
     it('answers 404 when no route handles the request', async () => {
         const app = new Garage

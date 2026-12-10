@@ -12,7 +12,15 @@ export default class Req extends Http.IncomingMessage {
 
     params = O.o
 
-    get URL()   { return this[ µrl ] ??= new URL(this.url, 'file:') }
+    get URL() {
+        try { // bad url from client throws 400, not our fault
+            return this[ µrl ] = new URL(this.url, 'file:')
+        }
+        catch (e) {
+            throw Fail.of(400, 'invalid url', e)
+        }
+    }
+
     get query() { return this[ µqs ] ??= Qs.parse(this.URL.search.replace(/^\?/, ''))  }
     get path()  { return this.URL.pathname }
 
