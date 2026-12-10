@@ -1,5 +1,7 @@
 .DS_Store
 *.pem
+/*.md
+!/readme.md
 .env
 node_modules
 dist
