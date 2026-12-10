@@ -83,6 +83,8 @@ function decode(v) {
  * @return { Validator   }
  */
 function createMethodValidator(methods) {
+    // HEAD is GET without a body, node drops the body by itself
+    methods.has('GET') && methods.add('HEAD')
     return rq => methods.has(rq.method)
 }
 

@@ -59,6 +59,11 @@ export default class Res extends Http.ServerResponse {
             this.status = 200
             this.size = stat.size
             this.type = Mim.fromPath(path, Mim.MIME.bin)
+
+            // HEAD: headers only, don't read the file
+            if (this.req?.method === 'HEAD')
+                return this.end()
+
             this.body = fd.createReadStream({ autoClose: false })
 
             await pipeline(this.body, this)
@@ -97,6 +102,13 @@ export default class Res extends Http.ServerResponse {
         }
         if (Is(Readable, data)) {
             this.type ||= Mim.MIME.bin
+
+            // HEAD: nobody reads the body, free the stream
+            if (this.req?.method === 'HEAD') {
+                data.destroy()
+                return this.end()
+            }
+
             // on error or client abort both sides get destroyed, no hang, no leak
             pipeline(data, this).catch(e => this.error = Fail.from(e))
             return this
