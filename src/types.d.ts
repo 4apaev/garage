@@ -207,6 +207,9 @@ declare module 'garage/mw/ws' {
     */
     export function acceptKey(key: string): string
 
+    /** http head text: trims, ends lines with crlf, adds the empty line */
+    export function frmt(s: string | { raw: readonly string[] }, ...a: any[]): string
+
     export interface FrameOptions {
         opcode?: number // one of OP.* - default OP.text
         mask?: boolean // true = act as a client: set the MASK bit, XOR the payload
@@ -535,6 +538,12 @@ declare module 'garage/util' {
             ...trg: object[]
         ): T | object
     }
+
+    /** deep: sets null prototype on plain objects, or on all objects when `any` */
+    export function nil<T>(x: T, any?: boolean): T
+
+    /** `dig(o, 'a.b.c', fallback)`, fallback when any key is null or undefined */
+    export function dig<T = any>(ctx: unknown, path: string, flbck?: T): T
 
     export function raw(s: { raw: readonly string[] }, a?: any[], fn?: (x: any) => string): string
     export function raw(s: string, a?: any[], fn?: (x: any) => string): string
