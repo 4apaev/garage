@@ -9,11 +9,13 @@ import {
     A,
     Is,
     O,
+    Rx,
     Fail,
     concat,
     echo,
     each,
     random,
+    raw,
 } from '../src/util.js'
 
 describe('util', () => {
@@ -307,5 +309,72 @@ describe('util fixes', () => {
     it('random covers the whole negative range', t => {
         t.mock.method(random, 'valueOf', () => 0.01)
         assrt.equal(random(-5, -1), -5)
+    })
+})
+
+describe('raw', () => {
+    const tag = (s, ...a) => raw(s, a)
+
+    it('takes a string with values or a value list', () => {
+        assrt.equal(raw('ab'), 'ab')
+        assrt.equal(raw('ab', 'c'), 'abc')
+        assrt.equal(raw('ab', [ 'c', 'd' ]), 'abcd')
+    })
+
+    it('works behind a tag, with any number of holes', () => {
+        assrt.equal(tag`ab`, 'ab')
+        assrt.equal(tag`a${ 1 }`, 'a1', 'A1')
+        assrt.equal(tag`a${ 1 }b${ 2 }c`, 'a1b2c', 'A1B2C')
+        assrt.equal(tag`a${ 1 }b${ [ 2,'c', 3 ] }`, 'a1b2 c 3', 'A1B 2 C 3')
+        assrt.equal(tag`a\nb`, 'a\\nb')
+    })
+
+    it('joins array holes with a space, or maps with fn', () => {
+        assrt.equal(tag`a${ [ 1, 2 ] }b`, 'a1 2b')
+        assrt.equal(raw({ raw: [ 'a', 'b' ]}, [ 1 ], x => x * 10), 'a10b')
+    })
+})
+
+describe('Rx', () => {
+    it('cuts flags before spaces turn to \\s', () => {
+        assrt.deepEqual(Rx`abc /gi`, /abc/gi)
+        assrt.deepEqual(Rx`
+            abc
+            /gi
+        `, /abc/gi)
+    })
+
+    it('turns a space into \\s and drops comments', () => {
+        assrt.deepEqual(Rx`
+            a + # sketchy comment
+            b
+        `, /a\s+\s#\ssketchy\scommentb/)
+
+        assrt.deepEqual(Rx`
+            a +   ## safe spaces
+            b
+        `, /a\s+b/)
+
+        assrt.deepEqual(Rx`
+            a +   ### safe spaces
+            b
+        `, /a\s+b/)
+    })
+
+    it('joins lines with no space, so a + on a new line is a quantifier', () => {
+        assrt.deepEqual(Rx`
+            a
+             +   ## sketchy spaces
+        `, /a+/)
+    })
+
+    it('composes regex, string and array holes', () => {
+        assrt.deepEqual(Rx`(${ [ /a/, '|', /b/ ] })`, /(a|b)/)
+        assrt.deepEqual(Rx`^${ /\d+/ }-${ 'x' }$`, /^\d+-x$/)
+        assrt.deepEqual(Rx`^${ /\d+/ }-${ 42 }$`, /^\d+-42$/)
+    })
+
+    it('throws on bad flags', () => {
+        assrt.throws(() => Rx`a /uv`, SyntaxError)
     })
 })
