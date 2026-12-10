@@ -56,3 +56,5 @@ bag.anything = 1
 const nums: A<number> = A.of(1, 2, 3)
 const prodComposed: MWare = composeSubpath(mw, [ route ])
 const timed: Sync = Sync.post('/x', new FormData).timeout(100)
+
+const noTag: MWare = (rq, rs) => rs.file('/tmp/x', { etag: false, weak: false })
