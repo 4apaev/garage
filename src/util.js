@@ -150,8 +150,8 @@ export class Fail extends Error {
                 r = await fn.apply(ctx ?? this, arguments)
                 return 1
             }
-            catch (cause) { // eslint-disable-next-line no-constant-binary-expression
-                e = new Fail('[maybe:fail] ' + cause?.message ?? '', cause, may)
+            catch (cause) {
+                e = new Fail(500, '[maybe:fail] ' + (cause?.message ?? cause ?? ''), cause, may)
                 return 0
             }
         }
