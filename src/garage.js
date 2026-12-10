@@ -41,8 +41,8 @@ export default class Garage extends EventEmitter {
         app.listenerCount('error')
             && app.emit('error', e, rq, rs)
 
-        if (rs.headersSent)
-            return
+        if (rs.headersSent)                             // too late for an error status:
+            return rs.writableEnded || rs.destroy()     // cut the socket, or the client waits forever
 
         // fail codes can be any int, the status line can not
         rs.status = e.code >= 400 && e.code < 600 ? e.code : 500

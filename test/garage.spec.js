@@ -523,6 +523,53 @@ describe('garage fixes', () => {
     })
 })
 
+describe('error after headers', () => {
+    it('cuts the socket when a handler throws after headers are sent', async () => {
+        const app = new Garage
+        let seen
+
+        app.on('error', e => { seen = e })
+        app.get('/late', (rq, rs) => {
+            rs.writeHead(200)
+            rs.write('x')
+            throw new Error('late')
+        })
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/late', { signal: AbortSignal.timeout(2000) })
+            equal(res.status, 200)
+
+            const e = await res.text().then(() => null, e => e)
+            ok(e, 'body must fail, the response is not complete')
+            equal(e.name === 'TimeoutError', false, 'body must fail fast, not time out')
+            equal(seen.message, 'late')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('does nothing when the response already ended', async () => {
+        const app = new Garage
+
+        app.get('/done', (rq, rs) => {
+            rs.end('ok')
+            throw new Error('after end')
+        })
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/done')
+            equal(res.status, 200)
+            equal(await res.text(), 'ok')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+})
+
 describe('garage 404', () => {
     it('answers 404 when no route handles the request', async () => {
         const app = new Garage
