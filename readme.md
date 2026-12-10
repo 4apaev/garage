@@ -37,5 +37,5 @@ app.listen()
 - `Garage` composes middleware and route handlers
 - `Req` extends `http.IncomingMessage`
 - `Res` extends `http.ServerResponse`
-- `compose(...middleware)` composes koa-style middleware
+- `compose(...middleware)` composes [koa](https://github.com/koajs) style middleware
 - `use(...methods, ...paths, ...middlewares)` builds route middleware with multiple `URLPattern`, http methods and multiple handlers

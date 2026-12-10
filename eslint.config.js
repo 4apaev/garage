@@ -1,6 +1,5 @@
 import js               from '@eslint/js'
 import { defineConfig } from 'eslint/config'
-import globals          from 'globals'
 
 const rules = {
     'class-methods-use-this': 0,
@@ -120,12 +119,34 @@ const rules = {
     'array-bracket-spacing': [ 2, 'always', { arraysInArrays: false, objectsInArrays: false }],
 }
 
+// node 24 esm globals, all readonly
+const globals = Object.fromEntries(`
+    AbortController AbortSignal Buffer DOMException console global process
+    structuredClone WebAssembly WebSocket queueMicrotask
+    URL URLPattern URLSearchParams atob btoa TextDecoder TextEncoder
+    fetch Headers Request Response Blob File FormData
+    BroadcastChannel MessageChannel MessagePort
+    CloseEvent CustomEvent ErrorEvent Event EventTarget MessageEvent
+    ReadableStream ReadableStreamBYOBReader ReadableStreamBYOBRequest
+    ReadableStreamDefaultReader ReadableStreamDefaultController
+    ReadableByteStreamController WritableStream WritableStreamDefaultController
+    WritableStreamDefaultWriter TransformStream TransformStreamDefaultController
+    TextDecoderStream TextEncoderStream CompressionStream DecompressionStream
+    CountQueuingStrategy ByteLengthQueuingStrategy
+    performance Performance PerformanceEntry PerformanceMark PerformanceMeasure
+    PerformanceObserver PerformanceObserverEntryList PerformanceResourceTiming
+    navigator Navigator
+    setTimeout clearTimeout setInterval clearInterval setImmediate clearImmediate
+    crypto Crypto CryptoKey SubtleCrypto
+`.match(/\S+/g).map(k => [ k, 'readonly' ]))
+
+
 export default defineConfig([
     {
-        rules,
         plugins: { js },
         extends: ['js/recommended'],
         files  : [ 'src/**/*.js', 'test/**/*.js' ],
-        languageOptions: { globals: globals.node },
+        languageOptions: { globals },
+        rules,
     },
 ])
