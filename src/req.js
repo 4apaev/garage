@@ -14,7 +14,10 @@ export default class Req extends Http.IncomingMessage {
 
     get URL() {
         try { // bad url from client throws 400, not our fault
-            return this[ µrl ] = new URL(this.url, 'file:')
+            // '//x/a' would make x the host and drop it from the path
+            return this[ µrl ] ??= new URL(this.url.startsWith('/')
+                ? 'file://' + this.url
+                : this.url, 'file:')
         }
         catch (e) {
             throw Fail.of(400, 'invalid url', e)

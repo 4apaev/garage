@@ -36,6 +36,7 @@ app.listen()
 - `Garage.create(listener)` creates a node http server using garage request/response classes
 - `Garage` composes middleware and route handlers
 - `Req` extends `http.IncomingMessage`
+- `rq.path` is what the router matches: decide on it (auth, access), never on the raw `rq.url`
 - `Res` extends `http.ServerResponse`
 - `compose(...middleware)` composes [koa](https://github.com/koajs) style middleware
 - `use(...methods, ...paths, ...middlewares)` builds route middleware with multiple `URLPattern`, http methods and multiple handlers
