@@ -267,10 +267,14 @@ export function dig(ctx, path, flbck) {
 
 /** @type { TRw } */
 export function raw(s, a, fn) {
-    return (a => Is.s(s)
-        ? s.concat(s, ...a)
-        : String.raw(s, ...a))(concat(a ?? []).map(fn ?? String))
+    return (a => s?.raw
+        ? String.raw(s, ...a)
+        : String(s).concat(...a))(concat(a ?? '').map(fn ?? raw.frmt))
 }
+
+raw.frmt = x => Is.a(x)
+    ? x.map(raw.frmt).join(' ')
+    : String(x)
 
 /** @type { TRx } */
 export function Rx(s, ...a)  {
@@ -278,11 +282,11 @@ export function Rx(s, ...a)  {
     return new RegExp(
         raw(s, a, Rx.frmt)
             .replace(/ +##+ +.*/g, '')          // comments starts with (space + ## + space)
-            .replace(/ *\n+ *(?![+*])/g, '')    // new line
+            .replace(/ *\n+ */g, '')            // new line + indent
+            .replace(/ *\/([dgimsuvy]+) *$/,    // flags, before spaces turn to \s
+                (_, fl) => (flags = fl, ''))
             .trim()
-            .replace(/ /g, String.raw`\s`)      // space token to literal
-            .replace(/ *\/([idgmsyuv]+) *$/,    // flags
-                (_, fl) => (flags += fl, '')),
+            .replace(/ /g, String.raw`\s`),     // space token to literal
         flags,
     )
 }
