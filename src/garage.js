@@ -2,6 +2,7 @@ import Http from 'node:http'
 import { EventEmitter } from 'node:events'
 
 import { MIME } from './mime.js'
+import { STATUS } from './constants.js'
 import { Fail } from './util.js'
 
 import compose  from './compose.js'
@@ -47,7 +48,11 @@ export default class Garage extends EventEmitter {
         // fail codes can be any int, the status line can not
         rs.status = e.code >= 400 && e.code < 600 ? e.code : 500
         rs.type = MIME.txt
-        return rs.end(e.message)
+
+        // 5xx is our fault: details go to the 'error' event, not to the client
+        return rs.end(rs.status < 500
+            ? e.message
+            : STATUS[ rs.status ] ?? String(rs.status))
     }
 
     request = async (rq, rs) => {

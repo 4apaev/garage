@@ -570,6 +570,51 @@ describe('error after headers', () => {
     })
 })
 
+describe('error details', () => {
+    it('hides 5xx details from the client', async () => {
+        const app = new Garage
+        let seen
+
+        app.on('error', e => { seen = e })
+        app.get('/fs', () => { throw new Error('ENOENT: open /home/me/secret.txt') })
+        app.get('/gw', () => Fail.raise(502, 'upstream db at 10.0.0.7 is down'))
+        app.get('/odd', () => Fail.raise(599, 'odd'))
+
+        const url = await start(app)
+        try {
+            const fs = await fetch(url + '/fs')
+            equal(fs.status, 500)
+            equal(await fs.text(), 'internal server error')
+            equal(seen.message, 'ENOENT: open /home/me/secret.txt')
+
+            const gw = await fetch(url + '/gw')
+            equal(gw.status, 502)
+            equal(await gw.text(), 'bad gateway')
+            equal(seen.message, 'upstream db at 10.0.0.7 is down')
+
+            equal(await (await fetch(url + '/odd')).text(), '599')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('keeps 4xx messages, they are meant for the client', async () => {
+        const app = new Garage
+        app.get('/bad', () => Fail.raise(400, 'name is required'))
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/bad')
+            equal(res.status, 400)
+            equal(await res.text(), 'name is required')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+})
+
 describe('garage 404', () => {
     it('answers 404 when no route handles the request', async () => {
         const app = new Garage
