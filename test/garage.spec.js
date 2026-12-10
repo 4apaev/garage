@@ -626,6 +626,30 @@ describe('bad url', () => {
         }).on('error', no).end()
     })
 
+    it('keeps a leading // in the path, the client can not pick a host', async () => {
+        const app = new Garage
+        let seen
+
+        app.get('/secret', (rq, rs) => rs.send(200, 'secret'))
+        app.use((rq, rs) => {
+            seen = { path: rq.path, host: rq.URL.host, a: rq.query.a }
+            return rs.send(404, 'nope')
+        })
+
+        const url = await start(app)
+        try {
+            deepEqual(await get(url, '//x/secret?a=1'), { status: 404, body: 'nope' })
+            deepEqual(seen, { path: '//x/secret', host: '', a: '1' })
+
+            // absolute form is legal (rfc 9112), its path is used
+            deepEqual(await get(url, 'http://evil/secret'), { status: 200, body: 'secret' })
+            deepEqual(await get(url, '/a/../secret'), { status: 200, body: 'secret' })
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
     it('answers 400 when the url can not be parsed', async () => {
         const app = new Garage
         let seen
