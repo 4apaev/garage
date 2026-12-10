@@ -5,6 +5,7 @@ import { Readable       } from 'node:stream'
 import { pipeline       } from 'node:stream/promises'
 import { Is, Fail, each } from './util.js'
 import * as Mim           from './mime.js'
+import * as Etag          from './cache.js'
 
 export default class Res extends Http.ServerResponse {
     get rq() { return this.req }
@@ -36,11 +37,24 @@ export default class Res extends Http.ServerResponse {
         return this.resolve(data)
     }
 
-    async file(path, fd) {
+    async file(path, { etag = true, weak = true } = {}) {
+        let fd
         try {
             fd = await Fs.open(path)
             const stat = await fd.stat()
             stat.isFile() || Fail.raise(404, 'not a file', path)
+
+            if (etag) {
+                const et = Etag.tag(stat, weak)
+                this.set('etag', et)
+                this.set('last-modified', stat.mtime.toUTCString())
+
+                if (Etag.fresh(this.req, et, stat.mtime)) {
+                    this.status = 304
+                    this.end()
+                    return this
+                }
+            }
 
             this.status = 200
             this.size = stat.size

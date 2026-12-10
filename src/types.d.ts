@@ -80,7 +80,7 @@ declare module 'garage' {
         append(k: string | Record<string, string | number | readonly string[]>, v?: string | number | readonly string[]): this
         json(code: number, data: unknown): this
         send(code: number, data?: unknown): this
-        file(path: string | URL): Promise<this>
+        file(path: string | URL, opt?: { etag?: boolean, weak?: boolean }): Promise<this>
         resolve(data?: unknown | Buffer | Readable): this
     }
 
