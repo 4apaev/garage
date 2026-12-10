@@ -671,6 +671,108 @@ describe('bad url', () => {
     })
 })
 
+describe('HEAD', () => {
+    it('answers HEAD on GET routes, same headers, no body', async () => {
+        const app = new Garage
+        app.get('/x', (rq, rs) => rs.send(200, 'hello'))
+        app.post('/p', (rq, rs) => rs.send(200, 'post'))
+
+        const url = await start(app)
+        try {
+            const get  = await fetch(url + '/x')
+            const head = await fetch(url + '/x', { method: 'HEAD' })
+
+            equal(head.status, 200)
+            equal(head.headers.get('content-length'), get.headers.get('content-length'))
+            equal(head.headers.get('content-type'), get.headers.get('content-type'))
+            equal(await head.text(), '')
+
+            // only GET brings HEAD with it
+            equal((await fetch(url + '/p', { method: 'HEAD' })).status, 404)
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('does not read the file for HEAD', async () => {
+        const dir  = await Fs.mkdtemp(Path.join(Os.tmpdir(), 'garage-'))
+        const file = Path.join(dir, 'a.txt')
+        await Fs.writeFile(file, 'hello')
+
+        // spy on FileHandle.createReadStream
+        const fh    = await Fs.open(file)
+        const proto = Object.getPrototypeOf(fh)
+        const orig  = proto.createReadStream
+        let reads   = 0
+        await fh.close()
+        proto.createReadStream = function () { reads++; return orig.apply(this, arguments) }
+
+        const app = new Garage
+        app.get('/f', (rq, rs) => rs.file(file))
+
+        const url = await start(app)
+        try {
+            const head = await fetch(url + '/f', { method: 'HEAD' })
+            equal(head.status, 200)
+            equal(head.headers.get('content-length'), '5')
+            ok(head.headers.get('etag'))
+            equal(reads, 0)
+
+            equal(await (await fetch(url + '/f')).text(), 'hello')
+            equal(reads, 1)
+        }
+        finally {
+            proto.createReadStream = orig
+            await Fs.rm(dir, { force: true, recursive: true })
+            await stop(app)
+        }
+    })
+
+    it('does not drain a stream body for HEAD', async () => {
+        const app = new Garage
+        let reads = 0, stream
+
+        app.get('/s', (rq, rs) => {
+            stream = new Readable({ read() { reads++; this.push('x'); this.push(null) } })
+            return rs.send(200, stream)
+        })
+
+        const url = await start(app)
+        try {
+            const head = await fetch(url + '/s', { method: 'HEAD' })
+            equal(head.status, 200)
+            equal(await head.text(), '')
+            equal(reads, 0)
+            equal(stream.destroyed, true)
+
+            equal(await (await fetch(url + '/s')).text(), 'x')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('lets an explicit HEAD route win when it comes first', async () => {
+        const app = new Garage
+        app.use('HEAD', '/x', (rq, rs) => {
+            rs.set('x-head', '1')
+            return rs.send(204)
+        })
+        app.get('/x', (rq, rs) => rs.send(200, 'hello'))
+
+        const url = await start(app)
+        try {
+            const head = await fetch(url + '/x', { method: 'HEAD' })
+            equal(head.status, 204)
+            equal(head.headers.get('x-head'), '1')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+})
+
 describe('garage 404', () => {
     it('answers 404 when no route handles the request', async () => {
         const app = new Garage
