@@ -63,8 +63,8 @@ export default class Garage extends EventEmitter {
             rs.headersSent || rs.writableEnded || 'body' in rs || Fail.raise(404)
             return r
         }
-        catch (e) {
-            return this.onerror(Fail.is(e) ? e : Fail.from(e), rq, rs, this)
+        catch (e) { // for the logger, stays when onerror is replaced
+            return this.onerror(rs.error = Fail.is(e) ? e : Fail.from(e), rq, rs, this)
         }
     }
 
