@@ -13,6 +13,7 @@ import { MIME, STATUS } from 'garage/constants'
 import { fromPath             } from 'garage/mime'
 import composeSubpath           from 'garage/compose'
 import useSubpath               from 'garage/use'
+import logger, { dev, type LogRecord } from 'garage/mw/log'
 
 const app: Garage = new Garage({ name: 'typed' })
 const mw: MWare = (_rq: Req, rs: Res) => rs.send(200, 'ok')
@@ -58,3 +59,7 @@ const prodComposed: MWare = composeSubpath(mw, [ route ])
 const timed: Sync = Sync.post('/x', new FormData).timeout(100)
 
 const noTag: MWare = (rq, rs) => rs.file('/tmp/x', { etag: false, weak: false })
+
+const logged: MWare = logger({ id: false, format: dev, sink: (line: string, rec: LogRecord) => rec.status > 399 && line })
+const rid: string | undefined = (null as unknown as Req).id
+app.use(logger(), logged)

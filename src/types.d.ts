@@ -48,6 +48,7 @@ declare module 'garage' {
         static limit: number // max body bytes for reader() - default 1mb, Infinity turns it off
 
         body?: unknown
+        id?: string // set by the logger, from x-request-id or a new uuid
         params: Record<string, string>
 
         get URL(): URL
@@ -266,6 +267,33 @@ declare module 'garage/mw/ws' {
     }
 
     export default function createWss<Meta = unknown>(opt?: WssOptions<Meta>): Wss<Meta>
+}
+
+declare module 'garage/mw/log' {
+    import type { MWare } from 'garage'
+
+    export interface LogRecord {
+        time   : string                      // iso date, when the request came in
+        id?    : string                      // request id, when the id option is on
+        level  : 'info' | 'warn' | 'error'   // by status, aborted is warn
+        method : string
+        path   : string                      // rq.path, or the raw url when it is broken
+        status : number
+        size   : number                      // content-length, 0 when unknown
+        ms     : number
+        aborted: boolean                     // the client left before the response finished
+        error? : { code: number, message: string, stack?: string } // stack only on 5xx
+    }
+
+    export interface LogOptions {
+        id?    : string | false                             // header name, default x-request-id
+        format?: (rec: LogRecord) => string                 // default dev on a tty, else logfmt
+        sink?  : (line: string, rec: LogRecord) => unknown  // default console.log
+    }
+
+    export function dev(rec: LogRecord): string
+    export function logfmt(rec: object, pre?: string): string
+    export default function logger(opt?: LogOptions): MWare
 }
 
 declare module 'garage/sync' {
