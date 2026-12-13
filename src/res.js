@@ -6,6 +6,7 @@ import { pipeline       } from 'node:stream/promises'
 import { Is, Fail, each } from './util.js'
 import * as Mim           from './mime.js'
 import * as Etag          from './cache.js'
+import * as Cookie        from './cookie.js'
 
 export default class Res extends Http.ServerResponse {
     get rq() { return this.req }
@@ -25,6 +26,13 @@ export default class Res extends Http.ServerResponse {
 
     set(k, v)    { return Is.x(k) ? each(k, this.setHeader   , this) : this.setHeader(k, v) }
     append(k, v) { return Is.x(k) ? each(k, this.appendHeader, this) : this.appendHeader(k, v) }
+
+    // appends, never sets: one set-cookie line per cookie. null value deletes
+    cookie(name, value, opt) {
+        const secure = Boolean(this.req?.socket?.encrypted) // behind a tls proxy pass secure: true
+        this.appendHeader('set-cookie', Cookie.serialize(name, value, { secure, ...opt }))
+        return this
+    }
 
     // adds to the vary list: no duplicates, any case, '*' wins
     vary(...names) {
