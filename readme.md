@@ -41,3 +41,4 @@ app.listen()
 - `compose(...middleware)` composes [koa](https://github.com/koajs) style middleware
 - `use(...methods, ...paths, ...middlewares)` builds route middleware with multiple `URLPattern`, http methods and multiple handlers
 - `logger({ id, format, sink })` from `garage/mw/log`: one record per request. put it first. skip paths by route order, filter by result in `sink`
+- `cors({ origin, methods, headers, expose, credentials, maxAge })` from `garage/mw/cors`: `origin` is required. put it before the routes

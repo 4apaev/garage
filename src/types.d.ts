@@ -79,6 +79,7 @@ declare module 'garage' {
         rm(k: string): void
         set(k: string | Record<string, string | number | readonly string[]>, v?: string | number | readonly string[]): this
         append(k: string | Record<string, string | number | readonly string[]>, v?: string | number | readonly string[]): this
+        vary(...names: string[]): this // adds to the vary header, no duplicates
         json(code: number, data: unknown): this
         send(code: number, data?: unknown): this
         file(path: string | URL, opt?: { etag?: boolean, weak?: boolean }): Promise<this>
@@ -267,6 +268,27 @@ declare module 'garage/mw/ws' {
     }
 
     export default function createWss<Meta = unknown>(opt?: WssOptions<Meta>): Wss<Meta>
+}
+
+declare module 'garage/mw/cors' {
+    import type { MWare, Req } from 'garage'
+
+    export type Origin =
+        | string                                  // one origin, or '*'
+        | readonly string[]
+        | RegExp
+        | ((origin: string, rq: Req) => boolean)
+
+    export interface CorsOptions {
+        origin      : Origin                      // required
+        methods?    : string | readonly string[]  // default GET,HEAD,PUT,PATCH,POST,DELETE
+        headers?    : string | readonly string[]  // default: echo access-control-request-headers
+        expose?     : string | readonly string[]
+        credentials?: boolean                     // origin is echoed, never '*'
+        maxAge?     : number                      // seconds the browser keeps the preflight
+    }
+
+    export default function cors(opt: CorsOptions): MWare
 }
 
 declare module 'garage/mw/log' {
