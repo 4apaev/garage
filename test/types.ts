@@ -68,3 +68,6 @@ app.use(logger(), logged)
 const open: MWare = cors({ origin: [ 'https://a.com' ], credentials: true, maxAge: 600 })
 const fn: MWare = cors({ origin: (o, rq) => o.endsWith('.a.com') && rq.method === 'GET' })
 const varied: Res = (null as unknown as Res).vary('Origin', 'Accept-Encoding')
+
+const jar: Record<string, string> = (null as unknown as Req).cookies
+const baked: Res = (null as unknown as Res).cookie('sid', 'x', { maxAge: 60, sameSite: 'Strict', secure: true }).cookie('old', null)

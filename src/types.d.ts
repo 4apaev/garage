@@ -12,6 +12,17 @@ declare module 'garage' {
     export type MWare     = (rq: Req, rs: Res, next?: Next) => Promise<unknown> | unknown
     export type Validator = (rq: Req) => boolean
 
+    export interface CookieOptions {
+        path?       : string                  // default /
+        domain?     : string
+        maxAge?     : number                  // seconds
+        expires?    : Date
+        secure?     : boolean                 // default: on when garage itself speaks https
+        httpOnly?   : boolean                 // default true
+        sameSite?   : 'Strict' | 'Lax' | 'None' | 'strict' | 'lax' | 'none' | false // default Lax
+        partitioned?: boolean
+    }
+
     export interface GarageOptions {
         cwd? : string
         pid? : number
@@ -54,6 +65,7 @@ declare module 'garage' {
         get URL(): URL
         get path(): string
         get query(): Record<string, string | string[]>
+        get cookies(): Record<string, string> // parsed once, never throws
         get type(): string
         get size(): number
 
@@ -80,6 +92,7 @@ declare module 'garage' {
         set(k: string | Record<string, string | number | readonly string[]>, v?: string | number | readonly string[]): this
         append(k: string | Record<string, string | number | readonly string[]>, v?: string | number | readonly string[]): this
         vary(...names: string[]): this // adds to the vary header, no duplicates
+        cookie(name: string, value: string | number | null, opt?: CookieOptions): this // null deletes
         json(code: number, data: unknown): this
         send(code: number, data?: unknown): this
         file(path: string | URL, opt?: { etag?: boolean, weak?: boolean }): Promise<this>

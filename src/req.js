@@ -3,9 +3,11 @@ import Http from 'node:http'
 
 import { O, Fail } from './util.js'
 import * as Mim    from './mime.js'
+import * as Cookie from './cookie.js'
 
 const µrl = Symbol('µrl') // cache
 const µqs = Symbol('µqs') // cache
+const µck = Symbol('µck') // cache
 
 export default class Req extends Http.IncomingMessage {
     static limit = 1 << 20 // max body bytes for reader(), Infinity turns it off
@@ -24,8 +26,10 @@ export default class Req extends Http.IncomingMessage {
         }
     }
 
-    get query() { return this[ µqs ] ??= Qs.parse(this.URL.search.replace(/^\?/, ''))  }
     get path()  { return this.URL.pathname }
+
+    get query()   { return this[ µqs ] ??= Qs.parse(this.URL.search.replace(/^\?/, ''))  }
+    get cookies() { return this[ µck ] ??= Cookie.parse(this.get('cookie')) }
 
     get type() { return this.get('content-type') ?? '' }
     get size() { return +this.get('content-length') || 0 }
