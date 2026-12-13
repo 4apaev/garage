@@ -26,6 +26,15 @@ export default class Res extends Http.ServerResponse {
     set(k, v)    { return Is.x(k) ? each(k, this.setHeader   , this) : this.setHeader(k, v) }
     append(k, v) { return Is.x(k) ? each(k, this.appendHeader, this) : this.appendHeader(k, v) }
 
+    // adds to the vary list: no duplicates, any case, '*' wins
+    vary(...names) {
+        const list = String(this.get('vary')).split(',').map(s => s.trim()).filter(Boolean)
+        for (const n of names)
+            list.some(x => x.toLowerCase() === n.toLowerCase()) || list.push(n)
+        this.set('vary', list.includes('*') ? '*' : list.join(', '))
+        return this
+    }
+
     json(code, data) {
         this.type = 'json'
         return this.send(code, JSON.stringify(data))
