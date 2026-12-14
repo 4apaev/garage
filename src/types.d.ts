@@ -884,7 +884,12 @@ declare module 'garage/constants' {
         readonly 'application/octet-stream': 'application/octet-stream'
 
         readonly 'application/json'      : 'application/json'
+        readonly 'application/ld+json'   : 'application/ld+json'
         readonly 'application/javascript': 'application/javascript'
+        readonly 'application/wasm'      : 'application/wasm'
+        readonly 'model/gltf-binary'     : 'model/gltf-binary'
+        readonly 'model/gltf+json'       : 'model/gltf+json'
+        readonly 'video/mp4'             : 'video/mp4'
 
 
         readonly 'application/x-www-form-urlencoded': 'application/x-www-form-urlencoded'
@@ -901,8 +906,12 @@ declare module 'garage/constants' {
 
         readonly js    : 'application/javascript'
         readonly mjs   : 'application/javascript'
+        readonly wasm  : 'application/wasm'
+        readonly glb   : 'model/gltf-binary'
+        readonly gltf  : 'model/gltf+json'
         readonly json  : 'application/json'
         readonly map   : 'application/json'
+        readonly jsonld: 'application/ld+json'
 
         readonly dmg   : 'application/octet-stream'
         readonly img   : 'application/octet-stream'
@@ -936,6 +945,8 @@ declare module 'garage/constants' {
         readonly csv   : 'text/csv'
         readonly md    : 'text/x-markdown'
         readonly sse   : 'text/event-stream'
+
+        readonly mp4   : 'video/mp4'
     }
 
     export const METHOD: MethodList

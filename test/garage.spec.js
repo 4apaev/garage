@@ -16,6 +16,7 @@ import {
     Garage,
 } from '../src/index.js'
 import { Fail } from '../src/util.js'
+import { MIME } from '../src/constants.js'
 import { start, stop } from './server.js'
 
 describe('garage', () => {
@@ -154,7 +155,7 @@ describe('garage', () => {
             const res = await fetch(url + '/missing')
 
             equal(res.status, 404)
-            equal(res.headers.get('content-type'), 'text/plain')
+            equal(res.headers.get('content-type'), MIME.txt)
             equal(await res.text(), 'missing')
 
             equal(event.e.code, 404)
@@ -246,7 +247,7 @@ describe('garage', () => {
         try {
             const res = await fetch(url + '/hello?x=1&y=two', {
                 method : 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': MIME.json },
                 body,
             })
 
@@ -255,7 +256,7 @@ describe('garage', () => {
                 path : '/hello',
                 query: { x: '1', y: 'two' },
                 size : body.length,
-                type : 'application/json',
+                type : MIME.json,
                 has  : true,
             })
         }
@@ -278,7 +279,7 @@ describe('garage', () => {
         try {
             const res = await fetch(url + '/echo', {
                 method : 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': MIME.json },
                 body   : '{',
             })
             equal(res.status, 400)
@@ -304,20 +305,20 @@ describe('garage', () => {
         try {
             const json = await fetch(url + '/echo', {
                 method : 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': MIME.json },
             })
             equal((await json.json()).body, void 0)
 
             const text = await fetch(url + '/echo', {
                 method : 'POST',
-                headers: { 'content-type': 'text/plain; charset=utf-8' },
+                headers: { 'content-type': `${ MIME.txt }; charset=utf-8` },
                 body   : 'hello',
             })
             equal((await text.json()).body, 'hello')
 
             const bin = await fetch(url + '/echo', {
                 method : 'POST',
-                headers: { 'content-type': 'application/octet-stream' },
+                headers: { 'content-type': MIME.bin },
                 body   : Buffer.from([ 1, 2, 3 ]),
             })
             deepEqual(Buffer.from(await bin.arrayBuffer()), Buffer.from([ 1, 2, 3 ]))
@@ -344,17 +345,17 @@ describe('garage', () => {
         try {
             const json = await fetch(url + '/json')
             equal(json.status, 202)
-            equal(json.headers.get('content-type'), 'application/json')
+            equal(json.headers.get('content-type'), MIME.json)
             equal(json.headers.get('content-length'), '11')
             equal(await json.text(), '{"ok":true}')
 
             const text = await fetch(url + '/text')
             equal(text.status, 203)
-            equal(text.headers.get('content-type'), 'text/plain')
+            equal(text.headers.get('content-type'), MIME.txt)
             equal(await text.text(), 'plain')
 
             const buffer = await fetch(url + '/buffer')
-            equal(buffer.headers.get('content-type'), 'application/octet-stream')
+            equal(buffer.headers.get('content-type'), MIME.bin)
             equal(await buffer.text(), 'bytes')
 
             const empty = await fetch(url + '/empty')
@@ -362,7 +363,7 @@ describe('garage', () => {
             equal(await empty.text(), '')
 
             const filed = await fetch(url + '/file')
-            equal(filed.headers.get('content-type'), 'text/plain')
+            equal(filed.headers.get('content-type'), MIME.txt)
             equal(filed.headers.get('content-length'), '9')
             equal(await filed.text(), 'file body')
         }
@@ -384,11 +385,11 @@ describe('garage', () => {
         const url = await start(app)
         try {
             const object = await fetch(url + '/object')
-            equal(object.headers.get('content-type'), 'application/json')
+            equal(object.headers.get('content-type'), MIME.json)
             equal(await object.text(), '{"ok":true}')
 
             const html = await fetch(url + '/html')
-            equal(html.headers.get('content-type'), 'text/html')
+            equal(html.headers.get('content-type'), MIME.html)
             equal(await html.text(), '<p>hi</p>')
         }
         finally {
@@ -472,7 +473,7 @@ describe('garage fixes', () => {
     it('accepts a full content-type on the response', async () => {
         const app = new Garage
         app.get('/html', (rq, rs) => {
-            rs.type = 'text/html; charset=utf-8'
+            rs.type = `${ MIME.html }; charset=utf-8`
             return rs.send(200, '<p>hi</p>')
         })
 
@@ -480,7 +481,7 @@ describe('garage fixes', () => {
         try {
             const res = await fetch(url + '/html')
             equal(res.status, 200)
-            equal(res.headers.get('content-type'), 'text/html; charset=utf-8')
+            equal(res.headers.get('content-type'), `${ MIME.html }; charset=utf-8`)
         }
         finally {
             await stop(app)
@@ -837,7 +838,7 @@ describe('req reader limit', () => {
 
         const url = await start(app)
         try {
-            deepEqual(await post(url + '/small', 'tiny', { 'content-type': 'text/plain' }), [ 200, 'tiny' ])
+            deepEqual(await post(url + '/small', 'tiny', { 'content-type': MIME.txt }), [ 200, 'tiny' ])
             deepEqual(await post(url + '/small', 'x'.repeat(9)), [ 413, 'payload too large' ])
 
             // no content-length: the bytes are counted while reading
