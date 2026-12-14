@@ -15,6 +15,7 @@ import composeSubpath           from 'garage/compose'
 import useSubpath               from 'garage/use'
 import logger, { dev, type LogRecord } from 'garage/mw/log'
 import cors from 'garage/mw/cors'
+import gzip from 'garage/mw/gzip'
 
 const app: Garage = new Garage({ name: 'typed' })
 const mw: MWare = (_rq: Req, rs: Res) => rs.send(200, 'ok')
@@ -71,3 +72,6 @@ const varied: Res = (null as unknown as Res).vary('Origin', 'Accept-Encoding')
 
 const jar: Record<string, string> = (null as unknown as Req).cookies
 const baked: Res = (null as unknown as Res).cookie('sid', 'x', { maxAge: 60, sameSite: 'Strict', secure: true }).cookie('old', null)
+
+const zipped: MWare = gzip({ threshold: 2048, filter: rq => rq.path !== '/secret' })
+const off: Res['encode'] = null
