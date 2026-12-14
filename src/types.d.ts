@@ -6,6 +6,7 @@ declare module 'garage' {
         ServerResponse,
     } from 'node:http'
     import { Readable } from 'node:stream'
+    import type { Stats } from 'node:fs'
     import { Fail } from 'garage/util'
 
     export type Next      = () => Promise<unknown>
@@ -76,6 +77,8 @@ declare module 'garage' {
 
     export class Res extends ServerResponse {
         body?: unknown
+        // a mw may set it (gzip): runs once, right before the body goes out. not for HEAD, 204, 304, no body
+        encode: null | ((body: Buffer | string | Readable, rs: Res, file?: { path: string, stat: Stats }) => unknown)
         error?: Error
 
         get rq(): Req
@@ -302,6 +305,20 @@ declare module 'garage/mw/cors' {
     }
 
     export default function cors(opt: CorsOptions): MWare
+}
+
+declare module 'garage/mw/gzip' {
+    import type { MWare, Req, Res } from 'garage'
+
+    export interface GzipOptions {
+        threshold?: number                         // bytes, smaller bodies go plain. default 1024
+        filter?   : (rq: Req, rs: Res) => boolean  // false = no compression for this request
+    }
+
+    export function gzip(opt?: GzipOptions): MWare
+    export default gzip
+    export function pick(acceptEncoding?: string): Array<'br' | 'gzip'> // best first, q=0 means never
+    export function compressible(rs: Res): boolean // text-like, not packed yet, no no-transform
 }
 
 declare module 'garage/mw/log' {

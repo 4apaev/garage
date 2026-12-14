@@ -9,6 +9,8 @@ import * as Etag          from './cache.js'
 import * as Cookie        from './cookie.js'
 
 export default class Res extends Http.ServerResponse {
+    encode = null // a mw may set it: (body, rs, file?) => body. runs once, right before the body goes out
+
     get rq() { return this.req }
 
     get status()  { return this.statusCode }
@@ -55,11 +57,14 @@ export default class Res extends Http.ServerResponse {
     }
 
     async file(path, { etag = true, weak = true } = {}) {
-        let fd
+        let fd, stat
         try {
-            fd = await Fs.open(path)
-            const stat = await fd.stat()
+            fd   = await Fs.open(path)
+            stat = await fd.stat()
+
             stat.isFile() || Fail.raise(404, 'not a file', path)
+
+            this.type = Mim.fromPath(path, Mim.MIME.bin)
 
             if (etag) {
                 const et = Etag.tag(stat, weak)
@@ -75,7 +80,6 @@ export default class Res extends Http.ServerResponse {
 
             this.status = 200
             this.size = stat.size
-            this.type = Mim.fromPath(path, Mim.MIME.bin)
 
             // HEAD: headers only, don't read the file
             if (this.req?.method === 'HEAD')
@@ -83,7 +87,7 @@ export default class Res extends Http.ServerResponse {
 
             this.body = fd.createReadStream({ autoClose: false })
 
-            await pipeline(this.body, this)
+            await this.#out(this.body, { path, stat })
             return this
         }
         catch (e) {
@@ -114,8 +118,7 @@ export default class Res extends Http.ServerResponse {
         if (Buffer.isBuffer(data)) {
             this.type ||= Mim.MIME.bin
             this.size ||= data.length
-            this.end(data)
-            return this
+            return this.#send(data)
         }
         if (Is(Readable, data)) {
             this.type ||= Mim.MIME.bin
@@ -126,22 +129,37 @@ export default class Res extends Http.ServerResponse {
                 return this.end()
             }
 
-            // on error or client abort both sides get destroyed, no hang, no leak
-            pipeline(data, this).catch(e => this.error = Fail.from(e))
-            return this
+            return this.#send(data)
         }
 
-        if (Is.x(data))  {
-            data = JSON.stringify(data)
-            this.type ||= Mim.MIME.json
-            this.size   = Buffer.byteLength(data)
-        }
-        else if (Is.s(data)) {
-            this.type ||= Mim.MIME.txt
-            this.size ||= Buffer.byteLength(data)
-        }
+        this.type ||= Is.x(data)
+            ? Mim.MIME.json
+            : Mim.MIME.txt
 
-        this.end(data)
+        this.size = Buffer.byteLength(data = Is.s(data)
+            ? data
+            : JSON.stringify(data))
+
+        return this.#send(data)
+    }
+
+    // resolve() stays sync: the body goes out in the background
+    #send(data) {
+        // on error or client abort the response is destroyed, no hang, no leak
+        this.#out(data).catch(e => {
+            this.error = Fail.from(e)
+            this.writableEnded || this.destroy()
+        })
         return this
+    }
+
+    // the one exit for a body. a mw may change it on the way (gzip)
+    async #out(data, file) {
+        if (this.encode)
+            data = await this.encode(data, this, file) ?? data
+
+        return Is(Readable, data)
+            ? pipeline(data, this)
+            : this.end(data)
     }
 }

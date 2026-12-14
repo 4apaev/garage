@@ -43,3 +43,4 @@ app.listen()
 - `logger({ id, format, sink })` from `garage/mw/log`: one record per request. put it first. skip paths by route order, filter by result in `sink`
 - `cors({ origin, methods, headers, expose, credentials, maxAge })` from `garage/mw/cors`: `origin` is required. put it before the routes
 - `rq.cookies` and `rs.cookie(name, value, opt)`: safe defaults (HttpOnly, SameSite=Lax, Path=/), `null` deletes. `secure` is on only when garage serves https, behind a tls proxy pass `secure: true`
+- `gzip({ threshold, filter })` from `garage/mw/gzip`: br or gzip for `send`, `json` and `rs.file`. a built `x.br` / `x.gz` next to `x` is sent as is. raw `rs.write` is not compressed. `rs.encode = null` turns it off for one response (secrets next to echoed input: BREACH)

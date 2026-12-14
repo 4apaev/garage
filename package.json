@@ -19,7 +19,8 @@
         "./mime"      : { "types": "./src/types.d.ts", "default": "./src/mime.js"      },
         "./mw/ws"     : { "types": "./src/types.d.ts", "default": "./src/mw/ws.js"     },
         "./mw/log"    : { "types": "./src/types.d.ts", "default": "./src/mw/log.js"    },
-        "./mw/cors"   : { "types": "./src/types.d.ts", "default": "./src/mw/cors.js"   }
+        "./mw/cors"   : { "types": "./src/types.d.ts", "default": "./src/mw/cors.js"   },
+        "./mw/gzip"   : { "types": "./src/types.d.ts", "default": "./src/mw/gzip.js"   }
     },
     "scripts": {
         "test": "node --experimental-test-coverage --test ./test/*.spec.js",
