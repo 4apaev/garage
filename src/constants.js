@@ -236,6 +236,10 @@ export const MIME = {
     query  : 'application/x-www-form-urlencoded',
     json   : 'application/json'                 ,
     js     : 'application/javascript'           ,
+    jsonld : 'application/ld+json'              ,
+    wasm   : 'application/wasm'                 ,
+    glb    : 'model/gltf-binary'                ,
+    gltf   : 'model/gltf+json'                  ,
     bin    : 'application/octet-stream'         ,
     zip    : 'application/zip'                  ,
     gif    : 'image/gif'                        ,
@@ -251,6 +255,7 @@ export const MIME = {
     xml    : 'text/xml'                         ,
     md     : 'text/x-markdown'                  ,
     sse    : 'text/event-stream'                ,
+    mp4    : 'video/mp4'                        ,
 }
 
 ;(rows => {
@@ -268,7 +273,11 @@ export const MIME = {
     multipart/form-data                form  multipart
     application/x-www-form-urlencoded  query url
     application/json                   map   json
+    application/ld+json                jsonld
     application/javascript             mjs   js
+    application/wasm                   wasm
+    model/gltf-binary                  glb
+    model/gltf+json                    gltf
     application/octet-stream           bin   dmg iso img  buffer
     application/zip                    zip   tar
     application/font-woff2             woff2
@@ -291,6 +300,7 @@ export const MIME = {
     text/xml                           xml
     text/x-markdown                    md
     text/event-stream                  sse
+    video/mp4                          mp4
 `.trim().split('\n'))
 
 ƒ(MIME)

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import * as assrt       from 'node:assert/strict'
 
 import Sync from '../src/sync.js'
+import { MIME } from '../src/constants.js'
 
 describe('sync', () => {
     it('builds urls, headers, query params, and request bodies', () => {
@@ -24,7 +25,7 @@ describe('sync', () => {
 
         assrt.equal(post.method, 'POST')
         assrt.equal(post.body, '{"ok":true}')
-        assrt.equal(post.type(), 'application/json')
+        assrt.equal(post.type(), MIME.json)
         assrt.equal(post.size(11), post)
         assrt.equal(post.size(), 11)
 
@@ -43,11 +44,11 @@ describe('sync', () => {
         const calls = []
         const responses = [
             new Response(JSON.stringify({ ok: true }), {
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': MIME.json },
                 status : 201,
             }),
             new Response('plain', {
-                headers: { 'content-type': 'text/plain' },
+                headers: { 'content-type': MIME.txt },
                 status : 200,
             }),
         ]
@@ -81,7 +82,7 @@ describe('sync', () => {
 
         await assrt.rejects(
             () => nope.parse(new Response('missing', {
-                headers: { 'content-type': 'text/plain' },
+                headers: { 'content-type': MIME.txt },
                 status : 404,
             })),
             pay => {
@@ -94,7 +95,7 @@ describe('sync', () => {
 
         await assrt.rejects(
             () => bad.parse(new Response('{', {
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': MIME.json },
                 status : 200,
             })),
             pay => {
@@ -143,7 +144,7 @@ describe('sync', () => {
                 throw e
             }
             return new Response('ok', {
-                headers: { 'content-type': 'text/plain' },
+                headers: { 'content-type': MIME.txt },
             })
         })
 
@@ -166,7 +167,7 @@ describe('sync', () => {
 })
 
 describe('sync fixes', () => {
-    const ok = () => new Response('ok', { headers: { 'content-type': 'text/plain' }})
+    const ok = () => new Response('ok', { headers: { 'content-type': MIME.txt }})
 
     it('await reuses one request, end() sends a new one', async t => {
         t.mock.method(globalThis, 'fetch', async () => ok())
@@ -232,7 +233,7 @@ describe('sync fixes', () => {
 
     it('treats an empty json body as no body', async t => {
         t.mock.method(globalThis, 'fetch', async () =>
-            new Response(null, { status: 204, headers: { 'content-type': 'application/json' }}))
+            new Response(null, { status: 204, headers: { 'content-type': MIME.json }}))
 
         const pay = await Sync.del('/x').end()
         assrt.equal(pay.status, 204)
