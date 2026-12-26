@@ -79,6 +79,28 @@ export default class Garage extends EventEmitter {
         this.server.listen(port, () => {
             console.table(this.options)
         })
+        return this.server
+    }
+
+    start(port) {
+        return this.listen(port)
+    }
+
+    close() {
+        if (!this.server?.listening) return Promise.resolve()
+
+        return new Promise((ok, fail) => {
+            this.server.close(err => err ? fail(err) : ok())
+            this.server.closeIdleConnections?.()
+        })
+    }
+
+    stop() {
+        return this.close()
+    }
+
+    async [ Symbol.asyncDispose ]() {
+        await this.close()
     }
 
     get(...a)   { return this.use('GET'    , ...a) }

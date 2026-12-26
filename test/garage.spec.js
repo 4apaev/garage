@@ -101,6 +101,71 @@ describe('garage', () => {
         }
     })
 
+    it('starts through the start alias and stops through stop', async () => {
+        const app = Garage.of({ name: 'shop', port: 0 })
+        const table = console.table
+
+        console.table = () => {}
+
+        try {
+            equal(app.start(0), app.server)
+            await once(app.server, 'listening')
+            ok(app.server.listening)
+
+            await app.stop()
+            equal(app.server.listening, false)
+        }
+        finally {
+            console.table = table
+        }
+    })
+
+    it('closes through close and Symbol.asyncDispose', async () => {
+        const app = Garage.of({ name: 'shop', port: 0 })
+        const table = console.table
+
+        console.table = () => {}
+
+        try {
+            app.start(0)
+            await once(app.server, 'listening')
+
+            await app.close()
+            equal(app.server.listening, false)
+
+            app.start(0)
+            await once(app.server, 'listening')
+
+            await app[ Symbol.asyncDispose ]()
+            equal(app.server.listening, false)
+        }
+        finally {
+            console.table = table
+        }
+    })
+
+    it('resolves close before listen and on a second close', async () => {
+        const app = Garage.of({ name: 'shop', port: 0 })
+
+        await app.close()
+
+        const table = console.table
+
+        console.table = () => {}
+
+        try {
+            app.start(0)
+            await once(app.server, 'listening')
+
+            await app.close()
+            await app.stop()
+            equal(app.server.listening, false)
+        }
+        finally {
+            console.table = table
+        }
+    })
+
     it('routes by method and url pattern', async () => {
         const app = new Garage
         app.get('/items/:id', (rq, rs) => rs.json(200, { id: rq.params.id }))

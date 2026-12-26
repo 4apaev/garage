@@ -43,7 +43,11 @@ declare module 'garage' {
         onerror(e: Fail, rq: Req, rs: Res, app: Garage): unknown
         request(rq: Req, rs: Res): Promise<unknown>
         init(): Server
-        listen(port?: string | number): void
+        listen(port?: string | number): Server
+        start(port?: string | number): Server
+        close(): Promise<void>
+        stop(): Promise<void>
+        [Symbol.asyncDispose](): Promise<void>
         get(...args: Array<string | MWare>): this
         put(...args: Array<string | MWare>): this
         post(...args: Array<string | MWare>): this
