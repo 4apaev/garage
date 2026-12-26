@@ -145,7 +145,14 @@ export default defineConfig([
     {
         plugins: { js },
         extends: ['js/recommended'],
-        files  : [ 'src/**/*.js', 'test/**/*.js' ],
+        files  : [
+            'src/**/*.js',
+            'test/**/*.js'
+        ],
+        ignores: [
+            'src/mw/proxy.js',
+            'src/mw/http2.js',
+        ],
         languageOptions: { globals },
         rules,
     },

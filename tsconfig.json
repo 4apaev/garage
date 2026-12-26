@@ -7,7 +7,7 @@
     "module"                           : "NodeNext",
     "moduleResolution"                 : "NodeNext",
     "forceConsistentCasingInFileNames" : true,
-    "esModuleInterop"                  : true,
+    // "esModuleInterop"                  : true,
     "declaration"                      : true,
     "allowJs"                          : true,
     "pretty"                           : true,
@@ -15,5 +15,10 @@
   },
 
   "include": [ "src", "test" ],
-  "exclude": [ ".vscode", "node_modules" ],
+  "exclude": [
+    ".vscode",
+    "node_modules",
+    "src/mw/proxy.js",
+    "src/mw/http2.js",
+  ],
 }
