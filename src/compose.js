@@ -12,19 +12,13 @@ export default function compose(...middleware) {
      * @param { Next } next
      */
     return async function (rq, rs, next) {
-        /**
-         * @param  { number } i
-         */
-        const tick = i => async () => {
-            const mw = i === mware.length
-                ? next
-                : mware[ i ]
-
-            return mw
-                ? mw.call(this, rq, rs, tick(i + 1))
-                : mw
+        let dispatch = () => next?.()
+        for (let i = mware.length - 1; i >= 0; i--) {
+            const mw   = mware[ i ]
+            const rest = dispatch
+            dispatch = async () => mw.call(this, rq, rs, rest)
         }
-        return tick(0)()
+        return dispatch()
     }
 }
 
