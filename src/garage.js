@@ -38,13 +38,10 @@ export default class Garage extends EventEmitter {
         return this
     }
 
-    onerror = (e, rq, rs, app) => {
-        app.listenerCount('error')
-            && app.emit('error', e, rq, rs)
+    // the default hook only shapes the body, guards live in request()
+    onerror = (e, rq, rs, app) => this.reply(e, rs)
 
-        if (rs.headersSent)                             // too late for an error status:
-            return rs.writableEnded || rs.destroy()     // cut the socket, or the client waits forever
-
+    reply = (e, rs) => {
         // fail codes can be any int, the status line can not
         rs.status = e.code >= 400 && e.code < 600 ? e.code : 500
         rs.type = MIME.txt
@@ -64,7 +61,20 @@ export default class Garage extends EventEmitter {
             return r
         }
         catch (e) { // for the logger, stays when onerror is replaced
-            return this.onerror(rs.error = Fail.is(e) ? e : Fail.from(e), rq, rs, this)
+            const err = rs.error = Fail.is(e) ? e : Fail.from(e)
+
+            // guards run always, even when a custom onerror is set
+            err.expose = err.code >= 400 && err.code < 500
+            this.listenerCount('error')
+                && this.emit('error', err, rq, rs)
+
+            if (rs.headersSent)                             // too late for an error status:
+                return rs.writableEnded || rs.destroy()     // cut the socket, or the client waits forever
+
+            await this.onerror(err, rq, rs, this)
+
+            // the hook did not answer: safe default
+            return rs.headersSent || rs.writableEnded || 'body' in rs || this.reply(err, rs)
         }
     }
 
@@ -85,6 +95,15 @@ export default class Garage extends EventEmitter {
     start(port) {
         return this.listen(port)
     }
+
+    /*
+    start(port) {
+        this.server ??= this.init()
+        return new Promise(ok =>
+            this.server.listen(port, () =>
+                ok(this.server)))
+    }
+     */
 
     close() {
         if (!this.server?.listening) return Promise.resolve()

@@ -41,6 +41,7 @@ declare module 'garage' {
         constructor(opt?: GarageOptions)
         use(...args: Array<string | MWare>): this
         onerror(e: Fail, rq: Req, rs: Res, app: Garage): unknown
+        reply(e: Fail, rs: Res): unknown
         request(rq: Req, rs: Res): Promise<unknown>
         init(): Server
         listen(port?: string | number): Server
@@ -568,6 +569,7 @@ declare module 'garage/util' {
     export class Fail extends Error {
         name: string
         code: number
+        expose?: boolean // set by Garage: true when the message is safe to show
 
         constructor()
         constructor(msg: string, cause?: unknown, start?: Fx)

@@ -1,14 +1,17 @@
-import Fs   from 'node:fs/promises'
+import Fs from 'node:fs/promises'
+import Os from 'node:os'
 import Http from 'node:http'
-import Os   from 'node:os'
 import Path from 'node:path'
-
 import { once } from 'node:events'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { Readable } from 'node:stream'
-
 import { describe, it } from 'node:test'
-import { deepEqual, equal, ok, throws } from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+import {
+    ok,
+    equal,
+    throws,
+    deepEqual,
+} from 'node:assert/strict'
 
 import {
     Req,
@@ -674,6 +677,126 @@ describe('error details', () => {
             const res = await fetch(url + '/bad')
             equal(res.status, 400)
             equal(await res.text(), 'name is required')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('emits error even when onerror is replaced', async () => {
+        const app = new Garage
+        let event
+
+        app.on('error', e => event = e)
+        app.onerror = (e, rq, rs) => rs.send(200, 'handled')
+        app.get('/bad', () => Fail.raise(404, 'missing'))
+
+        const url = await start(app)
+        try {
+            equal(await (await fetch(url + '/bad')).text(), 'handled')
+            equal(event.code, 404)
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('destroys the response when headers are sent, hook not called', async () => {
+        const app = new Garage
+        let event, hooked, rsRef
+
+        app.on('error', e => event = e)
+        app.onerror = (e, rq, rs) => rs.send(500, 'late', hooked = true)
+        app.get('/half', (rq, rs) => {
+            rsRef = rs
+            rs.writeHead(200)
+            rs.write('part')
+            throw new Error('too late')
+        })
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/half', { signal: AbortSignal.timeout(2000) })
+            await res.text().then(() => ok(false, 'body should not finish'), ok)
+            equal(event.message, 'too late')
+            equal(hooked, undefined)
+            equal(rsRef.destroyed, true)
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('falls back to the default reply when the hook does not answer', async () => {
+        const app = new Garage
+
+        app.onerror = () => {}
+
+        app.get('/missing', () => Fail.raise(404, 'missing'))
+        app.get('/boom', () => { throw new Error('secret path') })
+
+        const url = await start(app)
+        try {
+            const msg = await fetch(url + '/missing')
+            equal(msg.status, 404)
+            equal(await msg.text(), 'missing')
+
+            const boom = await fetch(url + '/boom')
+            equal(boom.status, 500)
+            equal(await boom.text(), 'internal server error')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('sets error.expose for the hook: 4xx yes, 5xx no', async () => {
+        const app = new Garage
+        const seen = {}
+        app.onerror = (e, rq, rs) => rs.send(e.code, e.message, seen[ e.code ] = e.expose)
+
+        app.get('/bad' , () => Fail.raise(404, 'missing'))
+        app.get('/fail', () => Fail.raise(501, 'epic fail'))
+        app.get('/boom', () => { throw new Error('hidden') })
+
+        const url = await start(app)
+        try {
+            await (await fetch(url + '/bad')).text()
+            await (await fetch(url + '/boom')).text()
+            await (await fetch(url + '/fail')).text()
+
+            deepEqual(seen, { 404: true, 500: false, 501: false })
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
+    it('calls onerror from options with this, e, rq, rs and app', async () => {
+        let seen, event
+
+        const app = new Garage({
+            onerror(e, rq, rs, app) {
+                seen = { self: this, e, rq, rs, app }
+                return rs.json(e.code, { error: e.message, expose: e.expose })
+            },
+        })
+
+        app.on('error', e => { event = e })
+        app.get('/bad', () => Fail.raise(404, 'missing'))
+
+        const url = await start(app)
+        try {
+            const res = await fetch(url + '/bad')
+            equal(res.status, 404)
+            deepEqual(await res.json(), { error: 'missing', expose: true })
+
+            equal(seen.self, app)       // bound in the constructor
+            equal(seen.app, app)        // fourth argument
+            equal(seen.e, event)        // same Fail the 'error' event got
+            equal(seen.e.expose, true)
+            ok(seen.rq instanceof Req)
+            ok(seen.rs instanceof Res)
         }
         finally {
             await stop(app)
