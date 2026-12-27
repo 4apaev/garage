@@ -10,6 +10,7 @@ export function use() {
     /** @type { Validator[] } */ const validators = []
     /** @type { Set<string> } */ const methods = new Set
     /** @type { Set<string> } */ const pttrs = new Set
+    /** @type { Set<string> } */ const neg = new Set
     /** @type { Set<MWare>  } */ const mware = new Set
 
     for (const a of arguments) {
@@ -19,9 +20,11 @@ export function use() {
         }
         Is.s(a) || Fail.raise(500, 'failed to create middleware. invalid argument type', a, use)
 
-        METHODS.includes(a.toUpperCase())
-            ? methods.add(a.toUpperCase())
-            : pttrs.add(a)
+        a.startsWith('!')
+            ? neg.add(a.slice(1))
+            : METHODS.includes(a.toUpperCase())
+                ? methods.add(a.toUpperCase())
+                : pttrs.add(a)
     }
 
     mware.size || Fail.raise(500, 'failed to create middleware. missing handler', 'handler', use)
@@ -31,7 +34,9 @@ export function use() {
         : [ ...mware ][ 0 ]
 
     methods.size && validators.push(createMethodValidator(methods))
-    pttrs.size && validators.push(createPathValidator(uniqPttr(pttrs)))
+
+    if (pttrs.size || neg.size)
+        validators.push(createPathValidator(compile(pttrs), compile(neg)))
 
     return wrapWithValidators(fx, validators)
 }
@@ -50,20 +55,30 @@ function wrapWithValidators(mware, validators) {
 }
 
 /**
+ * negative patterns are pre-filters: an excluded path never decodes params
  * @param  { URLPattern[] } pttrs
+ * @param  { URLPattern[] } negative
  * @return { Validator    }
  */
-function createPathValidator(pttrs) {
-    return rq => pttrs.some(up => {
-        const match = up.exec({ pathname: rq.path ?? rq.url })
+function createPathValidator(pttrs, negative) {
+    return rq => {
+        const pathname = rq.path ?? rq.url
 
-        if (match) {
-            for (const [ k, v ] of Object.entries(match.pathname.groups))
-                Is(v) && (rq.params[ k ] = decode(v))
-            return true
-        }
-        return false
-    })
+        if (negative.some(up => up.exec({ pathname }))) return false
+
+        return pttrs.length
+            ? pttrs.some(up => {
+                const match = up.exec({ pathname })
+
+                if (match) {
+                    for (const [ k, v ] of Object.entries(match.pathname.groups))
+                        Is(v) && (rq.params[ k ] = decode(v))
+                    return true
+                }
+                return false
+            })
+            : true
+    }
 }
 
 /**
@@ -89,10 +104,11 @@ function createMethodValidator(methods) {
 }
 
 /**
+ * compiled once at registration, never per request
  * @param  { Set<string>  } pttrs
  * @return { URLPattern[] }
  */
-function uniqPttr(pttrs) {
+function compile(pttrs) {
     return Array.from(pttrs, p => new URLPattern({ pathname: p }))
 }
 

@@ -185,6 +185,28 @@ describe('garage', () => {
         }
     })
 
+    it('skips middleware for negative patterns', async () => {
+        const app = new Garage
+        app.use('!/health', (rq, rs, next) => {
+            rs.set('x-marked', '1')
+            return next()
+        })
+        app.use((rq, rs) => rs.send(200, 'ok'))
+
+        const url = await start(app)
+        try {
+            const marked = await fetch(url + '/home')
+            const plain  = await fetch(url + '/health')
+
+            equal(marked.headers.get('x-marked'), '1')
+            equal(plain.headers.get('x-marked'), null)
+            equal(await plain.text(), 'ok')
+        }
+        finally {
+            await stop(app)
+        }
+    })
+
     it('freezes garage middleware after initialization', async () => {
         const app = new Garage
 
