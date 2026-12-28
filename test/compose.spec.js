@@ -50,6 +50,15 @@ describe('compose', () => {
         deepEqual(calls, [ 'a' ])
     })
 
+    it('next() is always a promise, also at the end of the chain', async () => {
+        const then = compose((rq, rs, next) => next().then(() => 'ok'))
+        const grab = compose((rq, rs, next) => next().catch(e => e.message))
+
+        equal(await then({}, {}), 'ok')
+        equal(await then({}, {}, () => 1), 'ok')
+        equal(await grab({}, {}, () => { throw Error('boom') }), 'boom')
+    })
+
     it('has no guard: a second next() runs downstream again', async () => {
         let n = 0
         const fn = compose(

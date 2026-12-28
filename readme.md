@@ -33,6 +33,7 @@ app.listen()
 
 ## api
 
+- `await app.start(port)` rejects if the port is busy. `await app.stop(ms)` waits for open connections, then cuts them after `ms` (5000). `app.close(ms)` is the same. call `wss.close()` first, so websocket clients get a close frame
 - `Garage.create(listener)` creates a node http server using garage request/response classes
 - `Garage` composes middleware and route handlers
 - `Req` extends `http.IncomingMessage`

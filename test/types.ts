@@ -22,6 +22,12 @@ const mw: MWare = (_rq: Req, rs: Res) => rs.send(200, 'ok')
 
 app.get('/x', mw)
 
+const listening: ReturnType<typeof Garage.create> = app.listen(0, () => {})
+const started: Promise<typeof listening> = app.start(0)
+const stopped: Promise<void> = app.stop(100)
+const closed: Promise<void> = app.close(100)
+const disposable: AsyncDisposable = app
+
 const defaulted: Garage = new garage.default
 const created: ReturnType<typeof Garage.create> = Garage.create()
 const payload: Promise<Payload<{ ok: true }>> = Sync.get<{ ok: true }>('/').end()
