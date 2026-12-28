@@ -43,7 +43,11 @@ declare module 'garage' {
         onerror(e: Fail, rq: Req, rs: Res, app: Garage): unknown
         request(rq: Req, rs: Res): Promise<unknown>
         init(): Server
-        listen(port?: string | number): void
+        listen(port?: string | number, cb?: () => void): Server
+        start(port?: string | number): Promise<Server>
+        stop(ms?: number): Promise<void> // ms to wait for open connections before cutting them, 5000
+        close(ms?: number): Promise<void> // same as stop()
+        [Symbol.asyncDispose](): Promise<void>
         get(...args: Array<string | MWare>): this
         put(...args: Array<string | MWare>): this
         post(...args: Array<string | MWare>): this

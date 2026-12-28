@@ -1,5 +1,6 @@
 import Fs   from 'node:fs/promises'
 import Http from 'node:http'
+import Net  from 'node:net'
 import Os   from 'node:os'
 import Path from 'node:path'
 
@@ -8,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { Readable } from 'node:stream'
 
 import { describe, it } from 'node:test'
-import { deepEqual, equal, ok, throws } from 'node:assert/strict'
+import { deepEqual, equal, ok, rejects, throws } from 'node:assert/strict'
 
 import {
     Req,
@@ -48,55 +49,19 @@ describe('garage', () => {
         server.close()
     })
 
-    it('listens on the configured port and reports options', async () => {
+    it('listens on the configured port and returns the server', async () => {
         const app = Garage.of({ name: 'shop', port: 0 })
-        const table = console.table
-        let reported
+        let called = 0
 
-        console.table = x => { reported = x }
-
-        try {
-            app.listen()
-            await once(app.server, 'listening')
-        }
-        finally {
-            console.table = table
-        }
+        const server = app.listen(void 0, () => called++)
+        await once(server, 'listening')
 
         try {
-            ok(app.server.listening)
-            ok(app.server.address().port > 0)
-            equal(reported, app.options)
+            equal(server, app.server)
+            equal(called, 1)
+            ok(server.address().port > 0)
         }
         finally {
-            await stop(app)
-        }
-    })
-
-    it('listens on the configured port and reports options', async t => {
-        const app = Garage.of({ name: 'shop', port: 0 })
-
-        t.mock.method(console, 'table')
-
-        app.listen()
-        await once(app.server, 'listening')
-
-        try {
-            equal(console.table.mock.callCount(), 1)
-
-            const [ call ] = console.table.mock.calls
-
-            equal(call.this, console)
-            equal(call.arguments.length, 1)
-
-            const [ argv ] = call.arguments
-
-            equal(argv.port, 0)
-            equal(argv.name, 'shop')
-            deepEqual(argv, app.options)
-        }
-        finally {
-            t.mock.reset()
             await stop(app)
         }
     })
@@ -922,5 +887,115 @@ describe('res streams', () => {
         finally {
             await stop(app)
         }
+    })
+})
+
+describe('start and stop', () => {
+    const make = () => (new Garage)
+        .get('/', (rq, rs) => rs.send(200, 'hi'))
+        .get('/slow', async (rq, rs) => {
+            await sleep(100)
+            return rs.send(200, 'slow')
+        })
+    const url = app => `http://127.0.0.1:${ app.server.address().port }`
+
+    it('starts, stops and starts again', async () => {
+        const app = make()
+
+        for (let i = 0; i < 2; i++) {
+            equal(await app.start(0), app.server)
+            equal((await fetch(url(app))).status, 200)
+            await app.stop(50)
+            equal(app.server.listening, false)
+        }
+    })
+
+    it('start rejects when the port is busy, and works after that', async () => {
+        const a = make()
+        const b = make()
+        await a.start(0)
+
+        try {
+            await rejects(b.start(a.server.address().port), { code: 'EADDRINUSE' })
+            await b.start(0)
+            await b.stop()
+        }
+        finally {
+            await a.stop()
+        }
+    })
+
+    it('start rejects when already started', async () => {
+        const app = make()
+        await app.start(0)
+
+        try {
+            await rejects(app.start(0), { code: 'ERR_SERVER_ALREADY_LISTEN' })
+        }
+        finally {
+            await app.stop()
+        }
+    })
+
+    it('stop resolves when nothing runs', async () => {
+        await make().stop()
+    })
+
+    it('stop lets an active request finish, a second stop waits too', async () => {
+        const app = make()
+        await app.start(0)
+
+        let done = false
+        const res = fetch(url(app) + '/slow', { headers: { connection: 'close' }})
+            .then(r => r.text())
+            .then(txt => (done = true, txt))
+        await once(app.server, 'request')
+
+        const first = app.stop()
+        equal(app.stop(), first)
+        await first
+
+        equal(await res, 'slow')
+        equal(done, true)
+    })
+
+    it('stop cuts silent and upgraded sockets after the time limit', async () => {
+        const app = make()
+        await app.start(0)
+        app.server.on('upgrade', (rq, soc) => {
+            soc.on('error', () => {})
+            soc.write('HTTP/1.1 101 Switching Protocols\r\n\r\n')
+        })
+
+        const { port } = app.server.address()
+        const silent = Net.connect(port, '127.0.0.1')
+        const ws     = Net.connect(port, '127.0.0.1')
+        const closed = [ silent, ws ].map(soc => once(soc.on('error', () => {}), 'close'))
+
+        ws.write('GET / HTTP/1.1\r\nhost: x\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\n')
+        await once(ws, 'data')
+
+        await app.stop(20)
+        await Promise.all(closed)
+    })
+
+    it('close is the same as stop', async () => {
+        const app = make()
+        await app.start(0)
+
+        const closing = app.close(50)
+        equal(app.stop(), closing)
+        await closing
+        equal(app.server.listening, false)
+    })
+
+    it('stops with await using', async () => {
+        const app = make()
+        {
+            await using x = app
+            await x.start(0)
+            ok(app.server.listening)
+        }
+        equal(app.server.listening, false)
     })
 })

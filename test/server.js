@@ -6,13 +6,9 @@ import { once } from 'node:events'
 
 // starts a real garage server on an ephemeral port and returns its base url.
 export async function start(app) {
-    const table = console.table
-    console.table = () => {}
-
     app.listen(0)
     await once(app.server, 'listening')
 
-    console.table = table
     return `http://127.0.0.1:${ app.server.address().port }`
 }
 
